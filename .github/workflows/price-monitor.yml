@@ -41,9 +41,7 @@ jobs:
           FLYCLAW_DIR: /tmp/FlyClaw
           PYTHON_EXE: python
         run: |
-          python check_price.py
-        run: |
-          python check_price.py
+          python check_price.p
 
       - name: Commit price history if changed
         run: |
