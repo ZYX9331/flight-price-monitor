@@ -2,56 +2,132 @@ name: Flight Price Monitor
 
 on:
   schedule:
-    # 每天北京时间早上 8:00 运行（UTC 0:00）
-    - cron: '0 */2 * * *'
-  workflow_dispatch:  # 允许手动触发测试
+    # 每 2 小时运行一次：北京时间偶数整点
+    # GitHub Actions cron 使用 UTC，但每 2 小时的频率不受时区影响
+    - cron: "0 */2 * * *"
+
+  # 允许在 Actions 页面手动触发
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+# 避免上一次任务尚未结束时，新任务同时修改 price_history.json
+concurrency:
+  group: flight-price-monitor
+  cancel-in-progress: false
+
 jobs:
   monitor:
+    name: Check HU7909 Price
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      # 让 Python 日志和历史记录使用北京时间
+      TZ: Asia/Shanghai
+      PYTHONUNBUFFERED: "1"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
-      - name: Install FlyClaw from GitHub
+      - name: Upgrade pip
         run: |
-          git clone --depth 1 https://github.com/AI4MSE/FlyClaw.git /tmp/FlyClaw
-          pip install requests pyyaml flights
+          python -m pip install --upgrade pip
+
+      - name: Install FlyClaw
+        run: |
+          git clone \
+            --depth 1 \
+            https://github.com/AI4MSE/FlyClaw.git \
+            /tmp/FlyClaw
+
+          python -m pip install \
+            -r /tmp/FlyClaw/requirements.txt
+
+      - name: Verify FlyClaw installation
+        run: |
+          python -c "
+          import requests
+          import yaml
+          import curl_cffi
+          import flights
+          import cryptography
+          print('FlyClaw dependencies installed successfully.')
+          "
+
+          python /tmp/FlyClaw/flyclaw.py --help > /dev/null
+
+          echo "FlyClaw installation verified."
 
       - name: Run price check
         env:
           FLIGHT_NUMBER: ${{ vars.FLIGHT_NUMBER || 'HU7909' }}
-          FROM_CITY: ${{ vars.FROM_CITY || '宜昌' }}
-          TO_CITY: ${{ vars.TO_CITY || '海口' }}
+
+          # 推荐使用机场 IATA 代码，减少中文城市解析的不确定性
+          FROM_CITY: ${{ vars.FROM_CITY || 'YIH' }}
+          TO_CITY: ${{ vars.TO_CITY || 'HAK' }}
+
           TARGET_DATE: ${{ vars.TARGET_DATE || '2026-08-29' }}
+
           TO_EMAIL: ${{ vars.TO_EMAIL || '3464580577@qq.com' }}
           SMTP_SERVER: ${{ vars.SMTP_SERVER || 'smtp.qq.com' }}
           SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
           SMTP_USER: ${{ vars.SMTP_USER || '3464580577@qq.com' }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+
           FLYCLAW_DIR: /tmp/FlyClaw
           PYTHON_EXE: python
+
         run: |
+          echo "=========================================="
+          echo "Starting flight price check"
+          echo "Flight: ${FLIGHT_NUMBER}"
+          echo "Route: ${FROM_CITY} -> ${TO_CITY}"
+          echo "Target date: ${TARGET_DATE}"
+          echo "Current time: $(date '+%Y-%m-%d %H:%M:%S %Z')"
+          echo "=========================================="
+
           python check_price.py
 
       - name: Commit price history if changed
+        if: success()
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add price_history.json
-          if git diff --cached --quiet; then
-            echo "No price changes to commit."
-          else
-            git commit -m "Update price history [$(date +'%Y-%m-%d')]"
-            git pull --rebase origin main
-            git push
+          if [ ! -f "price_history.json" ]; then
+            echo "price_history.json does not exist. Skipping commit."
+            exit 0
           fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add price_history.json
+
+          if git diff --cached --quiet; then
+            echo "No price history changes to commit."
+            exit 0
+          fi
+
+          git commit -m "chore: update flight price history [$(date '+%Y-%m-%d %H:%M')]"
+
+          # 防止运行期间远程仓库出现新提交
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+          echo "Price history committed successfully."
+
+      - name: Print failure information
+        if: failure()
+        run: |
+          echo "::error::Flight price monitoring failed."
+          echo "Please inspect the 'Run price check' logs."
+          echo "重点检查 FlyClaw stderr、数据源失败信息以及返回的 JSON 内容。"
