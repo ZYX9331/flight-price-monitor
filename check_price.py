@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
 HU7909 宜昌→海口 航班价格监控脚本
-每天运行，查 2026-08-29 的价格，降价时通过 Resend 发邮件通知
+每天运行，查 2026-08-29 的价格，降价时通过 SMTP 发邮件通知
 """
 
 import json
 import os
+import smtplib
 import subprocess
 import sys
 from datetime import datetime
+from email.mime.text import MIMEText
 from pathlib import Path
-
-import resend
 
 # 修复 Windows GBK 编码问题
 if sys.platform == "win32":
@@ -22,16 +22,18 @@ FLIGHT_NUMBER = os.getenv("FLIGHT_NUMBER", "HU7909")
 FROM_CITY = os.getenv("FROM_CITY", "宜昌")
 TO_CITY = os.getenv("TO_CITY", "海口")
 TARGET_DATE = os.getenv("TARGET_DATE", "2026-08-29")
-TO_EMAIL = os.getenv("TO_EMAIL", "3197046615@qq.com")
+TO_EMAIL = os.getenv("TO_EMAIL", "3464580577@qq.com")
 DATA_FILE = Path(__file__).parent / "price_history.json"
 
 # 本地 Windows 专用路径（设置环境变量后使用本地 FlyClaw）
 FLYCLAW_DIR = os.getenv("FLYCLAW_DIR")
 PYTHON_EXE = os.getenv("PYTHON_EXE")
 
-# Resend 邮件 API 配置
-RESEND_API_KEY = os.getenv("RESEND_API_KEY")
-FROM_EMAIL = os.getenv("FROM_EMAIL", "onboarding@resend.dev")
+# SMTP 邮件配置
+SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.qq.com")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "3464580577@qq.com")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
 # ============ 配置结束 ============
 
 
@@ -172,28 +174,27 @@ def build_email_content(prev_price, new_price, source):
 
 
 def send_email_notification(prev_price, new_price, source):
-    """通过 Resend 发送降价邮件"""
+    """通过 SMTP 发送降价邮件"""
     subject, body = build_email_content(prev_price, new_price, source)
 
-    if not RESEND_API_KEY:
-        print("[Resend] 缺少 RESEND_API_KEY，跳过发送")
+    if not all([SMTP_SERVER, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, TO_EMAIL]):
+        print("[SMTP] 缺少必要的 SMTP 配置，跳过发送")
         return False
 
-    resend.api_key = RESEND_API_KEY
-
-    params = {
-        "from": FROM_EMAIL,
-        "to": [TO_EMAIL],
-        "subject": subject,
-        "text": body,
-    }
+    msg = MIMEText(body, "plain", "utf-8")
+    msg["Subject"] = subject
+    msg["From"] = SMTP_USER
+    msg["To"] = TO_EMAIL
 
     try:
-        resend.Emails.send(params)
-        print(f"[Resend] 邮件已发送: {subject}")
+        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=30) as server:
+            server.starttls()
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.sendmail(SMTP_USER, [TO_EMAIL], msg.as_string())
+        print(f"[SMTP] 邮件已发送: {subject}")
         return True
     except Exception as e:
-        print(f"[Resend] 发送失败: {e}")
+        print(f"[SMTP] 发送失败: {e}")
         return False
 
 

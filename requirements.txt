@@ -1,4 +1,2 @@
-# 邮件 API
-resend>=1.0.0
-
+# 脚本核心依赖均为 Python 标准库（smtplib、email）
 # FlyClaw 从 GitHub 直接安装：pip install git+https://github.com/AI4MSE/FlyClaw.git

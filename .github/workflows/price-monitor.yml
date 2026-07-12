@@ -22,9 +22,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dependencies
+      - name: Install FlyClaw from GitHub
         run: |
-          pip install -r requirements.txt
           pip install git+https://github.com/AI4MSE/FlyClaw.git
 
       - name: Run price check
@@ -33,9 +32,11 @@ jobs:
           FROM_CITY: ${{ vars.FROM_CITY || '宜昌' }}
           TO_CITY: ${{ vars.TO_CITY || '海口' }}
           TARGET_DATE: ${{ vars.TARGET_DATE || '2026-08-29' }}
-          TO_EMAIL: ${{ vars.TO_EMAIL || '3197046615@qq.com' }}
-          FROM_EMAIL: ${{ vars.FROM_EMAIL || 'onboarding@resend.dev' }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          TO_EMAIL: ${{ vars.TO_EMAIL || '3464580577@qq.com' }}
+          SMTP_SERVER: ${{ vars.SMTP_SERVER || 'smtp.qq.com' }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
+          SMTP_USER: ${{ vars.SMTP_USER || '3464580577@qq.com' }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
         run: |
           python check_price.py
 
