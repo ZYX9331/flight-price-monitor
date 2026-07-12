@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
 """
 HU7909 宜昌→海口 航班价格监控脚本
-每天运行，查 2026-08-29 的价格，降价时发邮件通知
-
-本地 Windows：通过 agently-cli 发邮件
-GitHub Actions：通过 SMTP 发邮件
+每天运行，查 2026-08-29 的价格，降价时通过 Resend 发邮件通知
 """
 
 import json
 import os
-import smtplib
 import subprocess
 import sys
 from datetime import datetime
-from email.mime.text import MIMEText
 from pathlib import Path
 
 # 修复 Windows GBK 编码问题
@@ -28,17 +23,13 @@ TARGET_DATE = os.getenv("TARGET_DATE", "2026-08-29")
 TO_EMAIL = os.getenv("TO_EMAIL", "3197046615@qq.com")
 DATA_FILE = Path(__file__).parent / "price_history.json"
 
-# 本地 Windows 专用路径（设置环境变量后使用本地 FlyClaw + agently-cli）
+# 本地 Windows 专用路径（设置环境变量后使用本地 FlyClaw）
 FLYCLAW_DIR = os.getenv("FLYCLAW_DIR")
 PYTHON_EXE = os.getenv("PYTHON_EXE")
-AGENTLY_CLI = os.getenv("AGENTLY_CLI")
-AGENTLY_CLI_SCRIPT = os.getenv("AGENTLY_CLI_SCRIPT")
 
-# CI 用 SMTP 配置
-SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.qq.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-SMTP_USER = os.getenv("SMTP_USER")
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
+# Resend 邮件 API 配置
+RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+FROM_EMAIL = os.getenv("FROM_EMAIL", "onboarding@resend.dev")
 # ============ 配置结束 ============
 
 
@@ -178,74 +169,32 @@ def build_email_content(prev_price, new_price, source):
     return subject, body
 
 
-def send_email_via_agently(subject, body):
-    """通过本地 agently-cli 发送邮件"""
-    cmd_step1 = [
-        AGENTLY_CLI, AGENTLY_CLI_SCRIPT, "message", "+send",
-        "--to", TO_EMAIL,
-        "--subject", subject,
-        "--body", body,
-    ]
-
-    result1 = subprocess.run(cmd_step1, capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
-
-    # 解析响应获取 confirmation_token
-    ctk = None
-    try:
-        resp = json.loads(result1.stdout)
-        if resp.get("data", {}).get("confirmation_required"):
-            ctk = resp["data"].get("confirmation_token")
-    except (json.JSONDecodeError, TypeError):
-        pass
-
-    if ctk:
-        cmd_step2 = cmd_step1 + ["--confirmation-token", ctk]
-        result2 = subprocess.run(cmd_step2, capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
-        if result2.returncode == 0:
-            print(f"[发送] 降价邮件已发送: {subject}")
-            return True
-        else:
-            print(f"[发送] 带token发送失败 (code={result2.returncode}): {result2.stderr[:300]}")
-            return False
-    elif result1.returncode == 0:
-        print(f"[发送] 邮件已发送 (无需确认): {subject}")
-        return True
-    else:
-        print(f"[发送] 失败 (code={result1.returncode}): {result1.stderr[:300]}")
-        return False
-
-
-def send_email_via_smtp(subject, body):
-    """通过 SMTP 发送邮件（CI 环境使用）"""
-    if not all([SMTP_SERVER, SMTP_USER, SMTP_PASSWORD, TO_EMAIL]):
-        print("[SMTP] 缺少必要的 SMTP 配置，跳过发送")
-        return False
-
-    msg = MIMEText(body, "plain", "utf-8")
-    msg["Subject"] = subject
-    msg["From"] = SMTP_USER
-    msg["To"] = TO_EMAIL
-
-    try:
-        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=30) as server:
-            server.starttls()
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            server.sendmail(SMTP_USER, [TO_EMAIL], msg.as_string())
-        print(f"[SMTP] 邮件已发送: {subject}")
-        return True
-    except Exception as e:
-        print(f"[SMTP] 发送失败: {e}")
-        return False
-
-
 def send_email_notification(prev_price, new_price, source):
-    """发送降价邮件（本地用 agently-cli，CI 用 SMTP）"""
+    """通过 Resend 发送降价邮件"""
+    import resend
+
     subject, body = build_email_content(prev_price, new_price, source)
 
-    if AGENTLY_CLI and AGENTLY_CLI_SCRIPT and os.path.exists(AGENTLY_CLI):
-        return send_email_via_agently(subject, body)
-    else:
-        return send_email_via_smtp(subject, body)
+    if not RESEND_API_KEY:
+        print("[Resend] 缺少 RESEND_API_KEY，跳过发送")
+        return False
+
+    resend.api_key = RESEND_API_KEY
+
+    params = {
+        "from": FROM_EMAIL,
+        "to": [TO_EMAIL],
+        "subject": subject,
+        "text": body,
+    }
+
+    try:
+        resend.Emails.send(params)
+        print(f"[Resend] 邮件已发送: {subject}")
+        return True
+    except Exception as e:
+        print(f"[Resend] 发送失败: {e}")
+        return False
 
 
 def main():
