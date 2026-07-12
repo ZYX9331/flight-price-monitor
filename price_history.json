@@ -1,0 +1,26 @@
+{
+  "flight": "HU7909",
+  "route": "宜昌→海口",
+  "target_date": "2026-08-29",
+  "records": [
+    {
+      "date": "2026-07-08",
+      "time": "17:19:17",
+      "price": 580.0,
+      "source": "fliggy_mcp,google_flights"
+    },
+    {
+      "date": "2026-07-08",
+      "time": "20:19:57",
+      "price": 580.0,
+      "source": "fliggy_mcp"
+    },
+    {
+      "date": "2026-07-09",
+      "time": "17:48:03",
+      "price": 580.0,
+      "source": "fliggy_mcp"
+    }
+  ],
+  "updated_at": "2026-07-09T17:48:03.471527"
+}
