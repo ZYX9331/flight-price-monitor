@@ -52,5 +52,6 @@ jobs:
             echo "No price changes to commit."
           else
             git commit -m "Update price history [$(date +'%Y-%m-%d')]"
+            git pull --rebase origin main
             git push
           fi
