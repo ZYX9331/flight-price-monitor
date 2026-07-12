@@ -11,6 +11,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import resend
+
 # 修复 Windows GBK 编码问题
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -171,8 +173,6 @@ def build_email_content(prev_price, new_price, source):
 
 def send_email_notification(prev_price, new_price, source):
     """通过 Resend 发送降价邮件"""
-    import resend
-
     subject, body = build_email_content(prev_price, new_price, source)
 
     if not RESEND_API_KEY:
