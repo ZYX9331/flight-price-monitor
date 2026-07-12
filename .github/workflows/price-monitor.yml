@@ -38,6 +38,10 @@ jobs:
           SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
           SMTP_USER: ${{ vars.SMTP_USER || '3464580577@qq.com' }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          FLYCLAW_DIR: /tmp/FlyClaw
+          PYTHON_EXE: python
+        run: |
+          python check_price.py
         run: |
           python check_price.py
 
