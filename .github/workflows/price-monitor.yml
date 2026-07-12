@@ -25,9 +25,7 @@ jobs:
       - name: Install FlyClaw from GitHub
         run: |
           git clone --depth 1 https://github.com/AI4MSE/FlyClaw.git /tmp/FlyClaw
-          cd /tmp/FlyClaw
-          sed -i 's/setuptools\.backends\._legacy:_Backend/setuptools.build_meta/' pyproject.toml
-          pip install .
+          pip install requests pyyaml flights
 
       - name: Run price check
         env:
