@@ -20,7 +20,13 @@
       "time": "17:48:03",
       "price": 580.0,
       "source": "fliggy_mcp"
+    },
+    {
+      "date": "2026-07-12",
+      "time": "08:58:39",
+      "price": 1790.75,
+      "source": "google_flights"
     }
   ],
-  "updated_at": "2026-07-09T17:48:03.471527"
+  "updated_at": "2026-07-12T08:58:39.617908"
 }
