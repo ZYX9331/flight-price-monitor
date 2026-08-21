@@ -245,9 +245,20 @@
       "source": "google_flights",
       "previous_price": 830.0,
       "price_change": 939.0
+    },
+    {
+      "checked_at": "2026-08-21T18:25:04+08:00",
+      "date": "2026-08-21",
+      "time": "18:25:04",
+      "price": 830.0,
+      "currency": "CNY",
+      "source": "fliggy_mcp,google_flights",
+      "previous_price": 1769.0,
+      "price_change": -939.0,
+      "notification_sent": true
     }
   ],
-  "updated_at": "2026-08-21T16:35:19+08:00",
+  "updated_at": "2026-08-21T18:25:04+08:00",
   "from": "YIH",
   "to": "HAK",
   "currency": "CNY"
