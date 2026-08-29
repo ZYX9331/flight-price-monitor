@@ -549,9 +549,19 @@
       "previous_price": 1776.25,
       "price_change": -806.25,
       "notification_sent": true
+    },
+    {
+      "checked_at": "2026-08-29T16:34:47+08:00",
+      "date": "2026-08-29",
+      "time": "16:34:47",
+      "price": 1170.0,
+      "currency": "CNY",
+      "source": "fliggy_mcp",
+      "previous_price": 970.0,
+      "price_change": 200.0
     }
   ],
-  "updated_at": "2026-08-29T09:25:11+08:00",
+  "updated_at": "2026-08-29T16:34:47+08:00",
   "from": "YIH",
   "to": "HAK",
   "currency": "CNY"
