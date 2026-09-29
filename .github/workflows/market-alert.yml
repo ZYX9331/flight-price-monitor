@@ -1,0 +1,61 @@
+name: Market Drawdown Alert
+
+on:
+  schedule:
+    # UTC 15:05 / 18:05 / 21:05
+    # 北京时间约 23:05 / 02:05 / 05:05。
+    # 覆盖美股交易时段并包含收盘后的确认检查。
+    - cron: "5 15,18,21 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-drawdown-alert
+  cancel-in-progress: false
+
+jobs:
+  market-alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: market_requirements.txt
+
+      - name: Install market dependencies
+        run: pip install -r market_requirements.txt
+
+      - name: Check market and send alert
+        env:
+          # 复用本仓库机票监控已有的 SMTP_PASSWORD Secret。
+          # 其他 SMTP 参数继续沿用 check_price.py 中的默认配置。
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+
+          # 可选：在 Settings -> Secrets and variables -> Actions -> Variables
+          # 中覆盖预算；不设置则默认标普1600、纳指400。
+          SP500_BUDGET_CNY: ${{ vars.SP500_BUDGET_CNY }}
+          NDX_BUDGET_CNY: ${{ vars.NDX_BUDGET_CNY }}
+        run: python market_alert.py
+
+      - name: Persist alert state
+        shell: bash
+        run: |
+          if git diff --quiet -- market_state.json; then
+            echo "market_state.json unchanged"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add market_state.json
+          git commit -m "chore: update market alert state"
+          git push
